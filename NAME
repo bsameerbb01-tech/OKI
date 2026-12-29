@@ -1,318 +1,64 @@
-GAINSCO DevSecOps Engagement – Initial Project Understanding
-
-Prepared for Kapil Joshi  |  December 18, 2026
-
-Sameer Bharadwaja  •  Platform Engineer, Coforge
-
-Internal review | Initial understanding based on available Day 1–5 discussions and kickoff preparation
-
-1. Executive understanding
-
-My understanding is that this engagement will establish the current DevSecOps and platform engineering baseline across GAINSCO’s insurance application landscape and recommend practical improvements in automation, security, reliability and release governance. The environment includes both internally managed applications and vendor-managed SaaS platforms, so the recommendations must account for differing levels of ownership, access and control.
-
-The discovery discussions have highlighted an established set of build and deployment tools, but also variations in release processes, manual coordination, secrets handling and operational visibility. I see an opportunity to improve consistency without disrupting existing controls or duplicating initiatives already planned by GAINSCO or Duck Creek.
-
-2. Phase Zero: Discovery and assessment
-
-The proposed Phase Zero is an indicative four-week, outcome-based discovery period, subject to access, stakeholder availability and client alignment. I understand that the team will:
-
-Conduct SME interviews and application walkthroughs; inventory pipelines, environments, integrations and operational practices.
-
-Assess current CI/CD, release governance, security, monitoring, recovery and operating-model maturity.
-
-Build an evidence-based gap assessment, risk and dependency register, RACI and phased modernization roadmap, including tooling recommendations where justified.
-
-Review findings with GAINSCO and obtain alignment and acceptance before progressing into subsequent implementation activities.
-
-3. Basis and limitations
-
-These notes consolidate the onboarding, internal discovery and kickoff preparation discussions available to me, including the Guidewire ClaimCenter, Duck Creek On Demand and DMS walkthroughs. I have not independently inspected all pipeline configurations or security controls. Statements reported by SMEs are separated from preliminary risks and recommendations; implementation scope, dates and ownership remain subject to approval.
-
-
-Internal working draft  •  18 Dec 2026  |  
-
-COFORGE  /  GAINSCO                                      DEVSECOPS & PLATFORM ENGINEERING
-
-4. Application landscape and delivery model
-
-Application / workstream
-
-Current understanding
-
-Discovery status
-
-Guidewire ClaimCenter (Claims)
-
-Self-managed; Coforge supports the application end to end. Azure DevOps source control; Jenkins and PowerShell deployment to Tomcat.
-
-Walkthrough completed; validate controls.
-
-Duck Creek On Demand (PAS)
-
-Vendor-hosted SaaS. Policy, Extract, BNC and Billing modules. Azure DevOps CI and Duck Creek-managed Octopus / ODCH.
-
-Walkthrough completed; vendor access limited.
-
-DMS
-
-Vendor-managed Java/Spring application; Jenkins, Octopus and Nexus; ServiceNow release handoffs.
-
-Walkthrough completed; confirm module name.
-
-RTR (Real-Time Rater)
-
-Azure integration for comparative raters.
-
-Identified; detailed discovery pending.
-
-Manage My portal / other apps
-
-Portal vendor identified; leadership noted 2–3 additional GAINSCO-managed applications.
-
-Scope, owners and workflows pending.
-
-EDW / ETL / data marts
-
-Separate GAINSCO-managed data landscape, with cloud and some on-premises components.
-
-Detailed discovery pending.
-
-AS400
-
-Legacy systems identified as unlikely to change in this engagement.
-
-Confirm exclusion / boundaries.
-
-5. Guidewire ClaimCenter — current CI/CD
-
-Azure DevOps source / PR → Jenkins build → WAR artifact → PowerShell deployment → Tomcat
-
-Release branches are updated manually; existing Jenkins jobs support QA, UAT, Production, Hotfix and Staging. PowerShell scripts perform configuration replacement and deployment.
-
-The QA-built WAR is copied to UAT and Production without rebuilding, as described. Deployment steps use Tomcat service stop/start or hot deployment; email notifications and PR approvals are in place.
-
-Rollback uses a backup WAR; the single-backup approach may limit recovery after repeat deployments. Health validation and Catalina log review are largely manual, with no automated feedback loop described.
-
-Secrets are held in Jenkins and substituted during build; the walkthrough indicated some values end up in the WAR without encryption. No centralized Splunk/Datadog integration was described for this application.
-
-Reported current state. Confirm precise promotion steps, approval gates, artifact retention and secret exposure with the Claims SME.
-
-
-Internal working draft  •  18 Dec 2026  |  
-
-COFORGE  /  GAINSCO                                      DEVSECOPS & PLATFORM ENGINEERING
-
-6. Duck Creek On Demand — current CI/CD
-
-Azure DevOps CI / artifact → Octopus release → ODCH request & approval → deployment
-
-Duck Creek hosts and maintains the .NET application on Windows/IIS and its related databases. GAINSCO has limited access for inspection and authorized deployment actions, but GAINSCO infrastructure does not directly manage the DCOD application or database infrastructure. The separate EDW landscape should not be conflated with DCOD.
-
-The three production pathways are GAINSCO Master, GAINSCO Hotfix (emergency fixes) and Rate Change. Each has associated projects, with the master walkthrough covering Policy, Extract, BNC and Billing.
-
-Developers work locally and merge branches into shared branches; Azure DevOps CI builds the package and triggers deployment into the target development environment. Artifacts are retained in Azure DevOps; Octopus uses scoped project variables and PowerShell deployment steps.
-
-Dev/QA, UAT, Production, Performance, DR and Debug environments were discussed. QA can be initiated manually by authorized users or requested through Duck Creek On-Demand Control Hub (ODCH).
-
-For UAT, a QA lead/manager enters the build number; an authorized senior QA or development manager approves. For production, the release manager/coordinator submits a request and executive approval triggers automated deployment. GAINSCO users cannot manually push directly to production.
-
-Rollback is performed by selecting and redeploying a known-good prior release. Automatic failure-triggered rollback, database recovery and health gate implementation were not established in the walkthrough.
-
-Security and vendor boundary
-
-Some project-level variables/secrets are protected but protection is not yet consistent. Certain credentials are controlled by Duck Creek; others are used by GAINSCO for third-party integrations. The team reported a recent security incident involving Duck Creek development servers; review and remediation are ongoing. I would coordinate with the security workstream and approved stakeholders to validate the control gaps and remediation scope, without assuming an incident cause or impact.
-
-Areas to validate
-
-Supported ODCH APIs, automation options, deployment status reporting and traceability from source commit to release.
-
-Credential ownership, rotation, sensitive variable protection, centralized vault compatibility and vendor-permitted access.
-
-Database migration versioning, rollback, automated deployment health checks and recovery procedures.
-
-
-Internal working draft  •  18 Dec 2026  |  
-
-COFORGE  /  GAINSCO                                      DEVSECOPS & PLATFORM ENGINEERING
-
-7. DMS — current CI/CD and infrastructure
-
-Git component repositories → Jenkins bundle → Octopus packaging / Nexus → Octopus deployment
-
-DMS uses Java, JavaScript and Spring. Component repositories and Jenkins jobs include Adapters, Batch Admin and Batch Service. The combined GAINSCO pipeline is generally used to build the complete bundle.
-
-Jenkins receives the build number from release notes, Git branch, database-file date range and component selection. The dashboard and logs show build progress and failures.
-
-Octopus extracts component artifacts from the bundle and publishes them into Nexus. The Jenkins logs provide a release version; operators enter the bundle version into Octopus and create component releases.
-
-For UAT and production, the team currently prepares a template with Octopus release numbers and steps, raises a ServiceNow ticket, and Duck Creek release management manually deploys the specified versions. A rollout is planned from January 2027; its exact scope and approved changes are to be confirmed.
-
-Artifact checksum validation was reported as implemented. The team does not have privileges to inspect the underlying process; the control configuration and the Jenkinsfile location remain unverified.
-
-Environment architecture
-
-Tier
-
-QA
-
-UAT / Production
-
-Application
-
-One application server; 3–4 Tomcat instances described.
-
-Two application servers with load balancing.
-
-Batch
-
-One server for standalone scheduled Java programs.
-
-Two batch servers; coordination / failover to validate.
-
-Database
-
-SQL Server 2019
-
-UAT: SQL Server 2019; production: SQL Server 2017.
-
-Areas to validate
-
-Database script versioning and execution tracking; date-range selection may create omissions or duplicate execution if not independently controlled.
-
-SQL version alignment and compatibility testing; confirm production upgrade roadmap.
-
-Artifact immutability, compatible component version manifests, pipeline-as-code and release metadata handoffs.
-
-Rolling/zero-downtime deployment, node health checks, batch job coordination, failover and post-deployment validation.
-
-The walkthrough used DMS; the closing discussion referred to TMS. Confirm the official application/module name before finalizing the inventory.
-
-
-Internal working draft  •  18 Dec 2026  |  
-
-COFORGE  /  GAINSCO                                      DEVSECOPS & PLATFORM ENGINEERING
-
-8. Preliminary assessment and modernization opportunities
-
-I would use the following as working assessment themes, rather than final findings or a committed implementation backlog. Priority indicates my preliminary sequencing for validation, not an accepted risk rating.
-
-Theme / priority
-
-Observed condition or open issue
-
-Proposed assessment direction
-
-Security & secrets
-High
-
-Inconsistent protection reported; shared integration credentials; vendor incident under review.
-
-Inventory secrets and owners; assess rotation, scanning, approved vault integration and vendor security evidence.
-
-Release governance
-High
-
-No dedicated GAINSCO release management team; leads and Scrum Masters coordinate releases.
-
-Define RACI, release policy, approval ownership and audit evidence while retaining vendor controls.
-
-Pipeline standardization
-High
-
-Different jobs, scripts and pathways across applications; manual inputs and handoffs.
-
-Evaluate reusable pipelines, shared templates, versioned manifests and artifact promotion standards.
-
-Recovery & reliability
-High
-
-Claims single backup WAR; DCOD prior-version redeployment; automated validation not established.
-
-Assess version retention, runbooks, health gates, rollback tests, RTO/RPO and recovery ownership.
-
-Database delivery
-High
-
-DMS SQL version divergence and date-range script collection.
-
-Validate migration controls, compatibility testing and vendor-supported version tracking.
-
-Observability
-Pending
-
-Claims manual logs; Datadog dashboard requirements and ownership not yet confirmed.
-
-Baseline monitoring and alerting; work with owners on deployment health, feedback and dashboard requirements.
-
-SaaS visibility
-High
-
-Restricted vendor access; checksums reported but implementation not visible.
-
-Request read-only evidence or guided walkthroughs; confirm APIs, support commitments and shared responsibilities.
-
-Change integration
-Pending
-
-ServiceNow transition from Zendesk for ITSM/CMDB described; DMS ticket workflow exists.
-
-Confirm scope, integration owners and January rollout; evaluate release/change traceability.
-
-Recommended principles
-
-I would modernize within the existing toolset first, preserve segregation of duties and approvals, avoid direct changes to vendor-managed systems, and prioritize low-risk automation that reduces manual effort. Any alternative tooling, platform migration or infrastructure provisioning should follow a feasibility and scope review.
-
-
-Internal working draft  •  18 Dec 2026  |  
-
-COFORGE  /  GAINSCO                                      DEVSECOPS & PLATFORM ENGINEERING
-
-9. Responsibilities, dependencies and next steps
-
-My role and team alignment
-
-As Platform Engineer, I will support Kiran with current-state mapping, pipeline and deployment assessments, evidence collection, documentation, and feasible automation recommendations. I will work with Ajay on security control requirements, and with application SMEs and GAINSCO counterparts to validate findings. I understand Kiran is the engagement lead architect, Ajay covers AppSec/SecOps, and Kapil oversees delivery assurance. Greg is the proposed client coordination contact, subject to confirmation; Matt is a client stakeholder.
-
-Key prerequisites and dependencies
-
-Dependency
-
-Requested input / action
-
-Access & onboarding
-
-Onboarding request was reported submitted December 11. Coforge to request access; GAINSCO to facilitate tooling, laptop / badge and authorized read-only access. Confirm pending items with Greg.
-
-Stakeholders & documents
-
-Confirm sponsor, workstream owners, application SMEs, CISO/CSO, infrastructure and escalation contacts; obtain pipeline inventory, diagrams, process guides and standards.
-
-Third-party tooling
-
-Confirm Datadog dashboard requirements/implementation ownership and ServiceNow ITSM/CMDB scope, counterparts and integration responsibilities.
-
-Governance & cadence
-
-Confirm weekly cadence, review/acceptance criteria and escalation process. Coforge to maintain RAID (risks, assumptions, issues, dependencies).
-
-Vendor & timing constraints
-
-Duck Creek access and supported integrations; January 2027 DMS rollout; holiday availability; remaining application discovery.
-
-Immediate next steps
-
-Consolidate the application inventory and current CI/CD workflows; review my notes with Kiran and Kapil.
-
-Submit agreed access and information requests; schedule targeted discovery with application, security and infrastructure SMEs.
-
-Capture verified observations and open items in the assessment and RAID trackers; establish evidence and owners for each gap.
-
-Validate the existing vendor roadmap, security remediation constraints and Datadog/ServiceNow expectations before proposing implementation.
-
-Prepare the Phase Zero maturity assessment and prioritized roadmap for stakeholder review and acceptance.
-
-Closing perspective
-
-My immediate focus is to build a reliable fact base and align with the client’s existing processes. I will avoid treating assumptions as deficiencies and recommend changes based on validated evidence, business value, security and operational feasibility.
-
-Prepared for internal review; not a final client assessment or approved statement of work.
+GAINSCO Git user guide
+From a local change to a reviewed pull request in Azure Repos
+Sameer Bharadwaja, Platform Engineering  —  29 December 2026
+GAINSCO development team  —  Review draft 0.2
+Confirm the target branch for your work item before you start. This guide uses develop for a sample feature. Follow the branch names and policies in your own repository.
+1. How Git tracks a change
+Git is a distributed version control system that records a project’s history. When you clone a repository, you get a local copy. Edit files in your working tree, stage the changes you want to include, then commit them as a local snapshot. Push your branch to Azure Repos so others can review it.
+A pull request (PR) asks reviewers to merge your source branch into a target branch. Pushing another commit to the source branch updates the same PR.
+2. How GitFlow organizes releases
+GitFlow is a branching model for teams that prepare releases while development continues. A release branch holds stabilization fixes while the team works on the next version in develop. The example below uses Main for released code.
+3. Which branch should I use?
+Example branch	Start from	Purpose and next step
+develop	Shared branch	Integrate reviewed features and prepare the next release.
+feature/123-quote-date	develop	Work on one change. Open a PR back to develop.
+release/4.0	develop	Stabilize the release. Merge into Main and bring release fixes back to develop.
+Main	Shared branch	Keep released code here. Use the release process to identify the approved version.
+hotfix/456-quote-date	Main	Fix a production defect. Merge into Main and carry the fix into ongoing development and any affected release.
+Example for work item 123
+A quote form accepts an end date before the start date. Create feature/123-quote-date from develop, add a validation rule and test it. Open a PR into develop. If the fix belongs to an active release, confirm the release target with its owner first.
+GitFlow branching model    /    Git command reference
+4. How branch protection affects your PR
+Azure Repos evaluates the policies on the target branch. Check the PR’s Overview tab for required approvals, linked work items, unresolved comments and build results. A new commit can require another review or build.
+To check the repository configuration, open Repos → Branches → the target branch’s menu → Branch policies. Under Build validation, Automatic controls when a run starts. Required makes a successful result a condition for completing the PR.
+5. Create and complete a pull request
+1.	Push your branch. Use the commands on page 3. In Azure DevOps, select Repos → Pull requests → New pull request.
+2.	Verify the direction. For the example, select feature/123-quote-date as the source and develop as the target. Check Files for unrelated edits.
+3.	Explain the change. Link work item 123, add reviewers and describe the behavior, tests and impact. Include only evidence you have verified.
+4.	Respond to feedback. Push corrections to the same branch. Resolve addressed comments and check that the latest commit has passed all required checks.
+5.	Complete the PR. Use the team’s merge method, then confirm the target branch contains the change. Check the follow-up build if one is configured.
+6. How to respond to validation results
+The example pipeline includes the following checks. Your PR shows which ones apply.
+Check	What to do if it fails
+Gitleaks secret scan	Avoid copying a flagged value into the PR. Alert the security team if a credential may be exposed and coordinate its replacement and removal.
+NuGet dependency audit	Identify the affected package and whether another package brings it in. Update the appropriate dependency and rerun tests.
+Build and unit tests	Open the first failing task. Reproduce the error, fix the change and confirm that the expected tests actually ran.
+SonarQube code analysis	Open the quality gate result. Review the affected lines, correct the issue or request a review of a disputed finding.
+If a check is missing or stalled, first check whether the PR is still a draft. For an active PR, send the PR link, commit ID and failed task name to the repository owner.
+Azure Repos branch policies    /    PR triggers in Azure Repos
+7. Git commands for a feature change
+Use an approved work account. Replace the example repository URL, branch, work item and file paths with your own. Run the commands one group at a time.
+Clone once and check your identity
+Commands	What to check
+git clone "REPOSITORY_URL" quote-app
+cd quote-app	Copy the clone URL from Repos → Files → Clone. Leave credentials out of the URL.
+git config user.name
+git config user.email	Verify your commit name and work email. If needed, set them in this clone using git config user.name "Your Name" and git config user.email "you@example.com".
+Create, review and push your change
+Commands	Expected result
+git status
+git fetch origin --prune
+git branch -r	Start with a clean working tree. Confirm origin/develop exists and is the intended base.
+git switch -c feature/123-quote-date --no-track origin/develop	Create the branch. Edit the code and tests, then run the project’s tests.
+git status
+git diff
+git add src/Quote.cs tests/QuoteTests.cs
+git diff --staged	Stage only the intended files. Review the staged diff, including new files, before committing.
+git commit -m "123 Validate quote dates"
+git push -u origin feature/123-quote-date	Publish the feature branch and set its upstream. Open the PR using page 2. After further commits, use git push.
+Common fixes
+Situation	Action
+Staged the wrong file	Run git restore --staged src/Quote.cs to keep the local edits while removing that file from the next commit.
+Target branch changed	With a clean feature branch, run git fetch origin and then git merge origin/develop if the team uses merges. Retest and push.
+Merge conflict	Resolve the marked files, stage them and run git merge --continue. To cancel an unfinished merge, run git merge --abort.
+Create a branch    /    Resolve a merge    /    Unstage a file
